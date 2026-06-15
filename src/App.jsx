@@ -10,6 +10,7 @@ import DeletedTeachers from './pages/DeletedTeachers';
 import RoutineMaker from './pages/RoutineMaker';
 import SubjectManagement from './pages/SubjectManagement';
 import MonthlyRoutine from './pages/MonthlyRoutine';
+import DailyRoutine from './pages/DailyRoutine';
 
 // 1. Protected Route Guard: Only blocks the page content if not logged in
 const ProtectedRoute = ({ children }) => {
@@ -73,6 +74,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <RoutineMaker />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="/daily-routine" 
+                element={
+                  <ProtectedRoute>
+                    <DailyRoutine />
                   </ProtectedRoute>
                 } 
               />

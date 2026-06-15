@@ -7,7 +7,7 @@ const MonthlyRoutine = () => {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1); // 1 - 12
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
-  // ফিল্টার স্টেট (শুরুতে ফাঁকা থাকবে যাতে খাতার ড্রয়িং ভিউটি দেখায়)
+  // ফিল্টার স্টেট (শুরুতে ফাঁকা থাকবে যাতে খাতার ড্রয়িং ভিউটি দেখায়)
   const [filterClass, setFilterClass] = useState('');
   const [filterShift, setFilterShift] = useState('');
   const [filterBatch, setFilterBatch] = useState('');
@@ -22,17 +22,11 @@ const MonthlyRoutine = () => {
     setLoading(true);
     setError('');
     try {
-      // ব্যাকেন্ডের ৩ নং রিকোয়ারমেন্ট (Date Range) মেলানোর জন্য মাসের শুরু ও শেষ ডেট তৈরি
       const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
       const lastDay = new Date(year, month, 0).getDate();
       const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
-      // তোমার ব্যাকেন্ডে `date` প্যারামিটার দিয়ে কুয়েরি করা হচ্ছে (পাস করা হচ্ছে রেঞ্জ হ্যান্ডেল করার জন্য)
-      // নোট: ব্যাকেন্ড যদি সিঙ্গেল ডেট নেয়, তবে লুপের ডাটা জেনারেট করার সময় ফ্রন্টএন্ডের এই ডাটা কলিং সাহায্য করবে।
       const res = await axios.get(`http://localhost:5000/api/routine?startDate=${startDate}&endDate=${endDate}`);
-      
-      // যদি তোমার ব্যাকেন্ড এখনো রেঞ্জ সাপোর্ট না করে শুধু অল ডাটা দেয়, তবে এই এপিআই-তে হিট করতে পারো:
-      // const res = await axios.get(`http://localhost:5000/api/routine`);
       
       if (res.data?.success) {
         setAllRoutines(res.data.routines || []);
@@ -68,12 +62,20 @@ const MonthlyRoutine = () => {
     };
   }, [allRoutines]);
 
-  // ৪. খাতার ছবির মতো Hierarchy স্ট্রাকচার তৈরি
+  // ৪. ব্যাকেন্ড শিফট কি (Key) থেকে ডিসপ্লে নাম কনভার্ট করার হেল্পার ফাংশন
+  const getShiftLabel = (shiftKey) => {
+    if (shiftKey === 'firstShift') return '1st Shift';
+    if (shiftKey === 'secondShift') return '2nd Shift';
+    if (shiftKey === 'thirdShift') return '3rd Shift';
+    return shiftKey;
+  };
+
+  // ৫. খাতার ছবির মতো Hierarchy স্ট্রাকচার তৈরি (এখানে ব্যাকেন্ডের অরিজিনাল শিফট কি রাখা হয়েছে)
   const groupedHierarchy = useMemo(() => {
     const groups = {};
     allRoutines.forEach(r => {
       const cls = r.classLevel;
-      const sft = r.shift === 'firstShift' ? '1st Shift' : r.shift === 'secondShift' ? '2nd Shift' : '3rd Shift';
+      const sft = r.shift; 
       const bch = r.batch;
 
       if (!groups[cls]) groups[cls] = {};
@@ -85,7 +87,7 @@ const MonthlyRoutine = () => {
     return groups;
   }, [allRoutines]);
 
-  // ৫. ফ্ল্যাট ব্যাচ লিস্ট তৈরি (অ্যারো বাটন দিয়ে এক ব্যাচ থেকে অন্য ব্যাচে নেভিগেট করার জন্য)
+  // ৬. ফ্ল্যাট ব্যাচ লিস্ট তৈরি (নেভিগেশনের জন্য)
   const flatBatchList = useMemo(() => {
     const list = [];
     Object.keys(groupedHierarchy).sort().forEach(cls => {
@@ -93,7 +95,7 @@ const MonthlyRoutine = () => {
         groupedHierarchy[cls][sft].forEach(bch => {
           list.push({ 
             classLevel: cls, 
-            shift: sft === '1st Shift' ? 'firstShift' : sft === '2nd Shift' ? 'secondShift' : 'thirdShift', 
+            shift: sft, 
             batch: bch 
           });
         });
@@ -107,7 +109,7 @@ const MonthlyRoutine = () => {
     b => b.classLevel === filterClass && b.shift === filterShift && b.batch === filterBatch
   );
 
-  // ৬. অ্যারো নেভিগেশন হ্যান্ডলার (< এবং >) -> শুধু ব্যাচ চেঞ্জ করবে
+  // ৭. অ্যারো নেভিগেশন হ্যান্ডলার (< এবং >)
   const handlePrevBatch = () => {
     if (currentBatchIndex > 0) {
       const prev = flatBatchList[currentBatchIndex - 1];
@@ -126,7 +128,7 @@ const MonthlyRoutine = () => {
     }
   };
 
-  // ৭. ২য় অফিশিয়াল ছবির মতো পুরো মাসের ৩০ দিনের টেবিল ডাটা তৈরি লজিক
+  // ৮. পুরো মাসের ৩০ দিনের টেবিল ডাটা তৈরি লজিক
   const monthlyTableData = useMemo(() => {
     if (!filterClass || !filterShift || !filterBatch) return [];
     
@@ -136,7 +138,6 @@ const MonthlyRoutine = () => {
     for (let day = 1; day <= daysInMonth; day++) {
       const dateObj = new Date(selectedYear, selectedMonth - 1, day);
       
-      // YYYY-MM-DD ফরম্যাট লোকাল টাইম জোনে ঠিক রাখা
       const yyyy = dateObj.getFullYear();
       const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
       const dd = String(dateObj.getDate()).padStart(2, '0');
@@ -144,7 +145,6 @@ const MonthlyRoutine = () => {
 
       const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
 
-      // ডাটাবেজের রুটিনের সাথে ম্যাচ করা
       const matchedRoutine = allRoutines.find(r => {
         const rDate = r.date ? r.date.split('T')[0] : '';
         return rDate === dateString && r.classLevel === filterClass && r.shift === filterShift && r.batch === filterBatch;
@@ -163,15 +163,11 @@ const MonthlyRoutine = () => {
   return (
     <div className="max-w-6xl mx-auto p-4 md:p-6 min-h-screen bg-[#0b1120] text-white font-sans">
       
-      {/* -----------------------------------------
-          TOP BAR: SELECT FILTERS & MONTH DROPDOWN
-         ----------------------------------------- */}
+      {/* TOP BAR */}
       <div className="bg-[#161f30] p-5 rounded-2xl border border-slate-800 mb-8 shadow-xl space-y-4">
-        
-        {/* ফিল্টার কন্টেইনার রো */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           
-          {/* ১. ক্লাস ফিল্টার */}
+          {/* ক্লাস ফিল্টার */}
           <div className="flex items-center gap-2 bg-[#0b1120] px-3 py-2 rounded-xl border border-slate-800">
             <Filter size={14} className="text-indigo-400" />
             <select
@@ -184,7 +180,7 @@ const MonthlyRoutine = () => {
             </select>
           </div>
 
-          {/* ২. শিফট ফিল্টার */}
+          {/* শিফট ফিল্টার */}
           <div className="flex items-center gap-2 bg-[#0b1120] px-3 py-2 rounded-xl border border-slate-800">
             <Clock size={14} className="text-indigo-400" />
             <select
@@ -199,7 +195,7 @@ const MonthlyRoutine = () => {
             </select>
           </div>
 
-          {/* ৩. ব্যাচ ফিল্টার */}
+          {/* ব্যাচ ফিল্টার */}
           <div className="flex items-center gap-2 bg-[#0b1120] px-3 py-2 rounded-xl border border-slate-800">
             <Users size={14} className="text-indigo-400" />
             <select
@@ -212,7 +208,7 @@ const MonthlyRoutine = () => {
             </select>
           </div>
 
-          {/* ৪. টপ মান্থ ড্রপডাউন */}
+          {/* মান্থ ড্রপডাউন */}
           <div className="flex items-center gap-2 bg-[#0b1120] px-3 py-2 rounded-xl border border-slate-800">
             <Calendar size={14} className="text-indigo-400" />
             <select
@@ -225,10 +221,9 @@ const MonthlyRoutine = () => {
               ))}
             </select>
           </div>
-
         </div>
 
-        {/* অ্যারো নেভিগেশন (শুধুমাত্র যখন কোনো নির্দিষ্ট ব্যাচের মান্থলি টেবিল ভিউ অন থাকবে) */}
+        {/* অ্যারো নেভিগেশন */}
         {filterClass && filterShift && filterBatch && (
           <div className="flex items-center justify-between pt-2 border-t border-slate-800/60">
             <button
@@ -242,7 +237,7 @@ const MonthlyRoutine = () => {
             <div className="text-center">
               <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest block">Active View</span>
               <span className="text-sm font-black text-white font-mono">
-                Class {filterClass} ({filterBatch}) - {filterShift === 'secondShift' ? '2nd Shift' : '1st Shift'}
+                Class {filterClass} ({filterBatch}) - {getShiftLabel(filterShift)}
               </span>
             </div>
 
@@ -257,13 +252,11 @@ const MonthlyRoutine = () => {
         )}
       </div>
 
-      {/* ERROR & LOADING HANDLERS */}
+      {/* ERROR & LOADING */}
       {error && <div className="p-4 rounded-xl mb-6 flex items-center gap-3 text-sm font-bold bg-red-500/10 border border-red-500/20 text-red-400"><AlertCircle size={18} />{error}</div>}
       {loading && <div className="flex flex-col items-center justify-center py-20 text-slate-400"><RefreshCw className="animate-spin mb-3 text-indigo-500" size={36} /><span className="text-sm">Loading Schedule Data...</span></div>}
 
-      {/* -----------------------------------------
-          VIEW 1: DEFAULT HIERARCHY LIST VIEW (হাতে আঁকা ছবির লেআউট)
-         ----------------------------------------- */}
+      {/* VIEW 1: DEFAULT HIERARCHY GRID */}
       {!loading && (!filterClass || !filterShift || !filterBatch) && (
         <div className="bg-[#161f30] p-6 md:p-8 rounded-[2rem] border border-slate-800 shadow-2xl space-y-8">
           <div className="flex items-center gap-2 text-indigo-400 text-xs uppercase tracking-widest font-black border-b border-slate-800/80 pb-4">
@@ -275,28 +268,20 @@ const MonthlyRoutine = () => {
           ) : (
             Object.keys(groupedHierarchy).sort().map(classKey => (
               <div key={classKey} className="space-y-4">
-                {/* খাতার ড্রয়িং এর মতো ক্লাস হেডার */}
-                <h3 className="text-2xl font-black text-white tracking-tight">
-                  class : {classKey}
-                </h3>
-                
-                {/* শিফট ও ব্যাচ কালেকশন */}
+                <h3 className="text-2xl font-black text-white tracking-tight">class : {classKey}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pl-2">
                   {Object.keys(groupedHierarchy[classKey]).map(shiftKey => (
                     <div key={shiftKey} className="space-y-2">
-                      {/* খাতার মতো আন্ডারলাইন করা শিফটের নাম */}
                       <h4 className="text-sm font-black text-slate-400 underline decoration-indigo-500 decoration-2 underline-offset-4 tracking-wide">
-                        {shiftKey}
+                        {getShiftLabel(shiftKey)}
                       </h4>
-
-                      {/* ব্যাচের চারকোনা বক্সসমূহ */}
                       <div className="flex flex-wrap gap-3 pt-2">
                         {groupedHierarchy[classKey][shiftKey].map(batchName => (
                           <button
                             key={batchName}
                             onClick={() => {
                               setFilterClass(classKey);
-                              setFilterShift(shiftKey === '1st Shift' ? 'firstShift' : shiftKey === '2nd Shift' ? 'secondShift' : 'thirdShift');
+                              setFilterShift(shiftKey);
                               setFilterBatch(batchName);
                             }}
                             className="bg-[#0b1120] hover:bg-indigo-600 border border-slate-800 hover:border-indigo-500 text-slate-200 hover:text-white font-bold px-5 py-2 rounded-lg text-xs transition-all shadow-md active:scale-95"
@@ -315,29 +300,20 @@ const MonthlyRoutine = () => {
         </div>
       )}
 
-      {/* -----------------------------------------
-          VIEW 2: THE MONTHLY SHEET TABLE VIEW (২য় অফিশিয়াল টেবিল ছবির লেআউট)
-         ----------------------------------------- */}
+      {/* VIEW 2: THE MONTHLY SHEET TABLE VIEW */}
       {!loading && filterClass && filterShift && filterBatch && (
         <div className="bg-[#161f30] rounded-[2rem] border border-slate-800 shadow-2xl overflow-hidden animate-fadeIn">
           
-          {/* টেবিল হেডার ব্যানার (এখানেই ডাইনামিক মাসের নাম অ্যাড করা হয়েছে) */}
           <div className="p-6 text-center border-b border-slate-800 bg-[#0f172a]">
             <h1 className="text-xl md:text-2xl font-black uppercase tracking-wider text-white">Medics Private Program</h1>
-            
-            {/* ড্রপডাউন থেকে সিলেক্ট করা মাসের নাম এখানে ডাইনামিকালি বসবে */}
             <p className="text-sm text-indigo-400 font-bold mt-1">
-              Class & Exam Schedule of {
-                ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][selectedMonth - 1]
-              }
+              Class & Exam Schedule of {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][selectedMonth - 1]}
             </p>
-            
             <div className="mt-3 text-sm bg-indigo-600/20 text-indigo-300 px-4 py-1.5 rounded-full inline-block font-black border border-indigo-500/30">
-              Class {filterClass} : {filterShift === 'secondShift' ? '2nd Shift' : filterShift === 'firstShift' ? '1st Shift' : '3rd Shift'} ({filterBatch})
+              Class {filterClass} : {getShiftLabel(filterShift)} ({filterBatch})
             </div>
           </div>
 
-          {/* রিমোট মেগা টেবিল */}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -357,8 +333,6 @@ const MonthlyRoutine = () => {
                     <td className={`py-2.5 px-4 border-r border-slate-800 font-bold ${row.dayName === 'Friday' ? 'text-red-400' : 'text-slate-400'}`}>{row.dayName}</td>
                     <td className="py-2.5 px-4 border-r border-slate-800 font-bold text-white bg-[#0b1120]/10">{row.firstClass}</td>
                     <td className="py-2.5 px-4 border-r border-slate-800 font-bold text-white bg-[#0b1120]/10">{row.secondClass}</td>
-                    
-                    {/* নোটিশ কলামসমূহ (২য় ইমেজ অনুযায়ী হুবহু প্রথম রো-তে স্টিকি) */}
                     <td className="py-2.5 px-4 border-r border-slate-800 text-[10px] text-slate-400 hidden md:table-cell text-left font-normal leading-relaxed">
                       {idx === 0 ? "পূর্বের ক্লাসের লেকচারের টপিকের উপর বহুনির্বাচনি অথবা সংক্ষিপ্ত প্রশ্নে প্রতিদিন ১০ নাম্বারের পরীক্ষা হবে।" : ""}
                     </td>
@@ -371,14 +345,36 @@ const MonthlyRoutine = () => {
             </table>
           </div>
 
-          {/* ফুটার নোটস */}
-          <div className="p-6 bg-[#0b1120]/60 border-t border-slate-800 text-[11px] text-slate-400 space-y-1.5 font-normal">
-            <div className="flex items-start gap-1.5 text-indigo-400 font-bold mb-1"><Info size={14}/> প্রিয় শিক্ষার্থী...</div>
-            <div>*** ক্লাস শুরু হবে বিকাল ৩ টায়, উপস্থিতি নেয়া ও ডেইলি এক্সাম সহকারে প্রায় ৪:৪৫ এ ছুটি হবে (কয়েক মিনিট কমবেশি)।</div>
-            <div>*** যেদিন অধ্যায় ভিত্তিক পরীক্ষা থাকবে সেদিন ২ টা থেকে শুরু হবে।</div>
-            <div>*** যেদিন অতিরিক্ত ক্লাস থাকবে সেদিনও ২ টা থেকে শুরু হবে।</div>
-            <div>*** পরীক্ষা খাতা ফিরিয়ে দেয়া, টিচার কোনদিন একটু বেশি পড়ানো, নামাজের বিরতি ইত্যাদি কারণে ৫-১০ মিনিট অতিরিক্ত সময় লাগতে পারে।</div>
-          </div>
+          {/* -----------------------------------------
+              ফিক্সড ফুটার নোটস (শুধুমাত্র ২য় এবং ৩য় শিফটের জন্য)
+              ----------------------------------------- */}
+          {(filterShift === 'secondShift' || filterShift === 'thirdShift') && (
+            <div className="p-6 bg-[#0b1120]/60 border-t border-slate-800 text-[11px] text-slate-400 space-y-1.5 font-normal animate-fadeIn">
+              <div className="flex items-start gap-1.5 text-indigo-400 font-bold mb-1">
+                <Info size={14}/> প্রিয় শিক্ষার্থী...
+              </div>
+
+              {/* 🔵 শুধুমাত্র ২য় শিফটের জন্য নোটস */}
+              {filterShift === 'secondShift' && (
+                <>
+                  <div>*** ক্লাস শুরু হবে বিকাল ৩ টায়, উপস্থিতি নেয়া ও ডেইলি এক্সাম সহকারে প্রায় ৪:৪৫ এ ছুটি হবে (কয়েক মিনিট কমবেশি)।</div>
+                  <div>*** যেদিন অধ্যায় ভিত্তিক পরীক্ষা থাকবে সেদিন ২ টা থেকে শুরু হবে।</div>
+                  <div>*** যেদিন অতিরিক্ত ক্লাস থাকবে সেদিনও ২ টা থেকে শুরু হবে।</div>
+                  <div>*** পরীক্ষা খাতা ফিরিয়ে দেয়া, টিচার কোনদিন একটু বেশি পড়ানো, নামাজের বিরতি ইত্যাদি কারণে ৫-১০ মিনিট অতিরিক্ত সময় লাগতে পারে।</div>
+                </>
+              )}
+
+              {/* 🟣 শুধুমাত্র ৩য় শিফটের জন্য নোটস */}
+              {filterShift === 'thirdShift' && (
+                <>
+                  <div>*** ক্লাস শুরু হবে বিকাল 5:30 টায়, উপস্থিতি নেয়া ও ডেইলি এক্সাম সহকারে প্রায় 7:30 এ ছুটি হবে (কয়েক মিনিট কমবেশি)।</div>
+                  <div>*** যেদিন অধ্যায় ভিত্তিক পরীক্ষা থাকবে সেদিন 7:30 থেকে শুরু হবে।</div>
+                  <div>*** যেদিন অতিরিক্ত ক্লাস থাকবে সেদিনও 7:30 থেকে শুরু হবে।</div>
+                  <div>*** পরীক্ষা খাতা ফিরিয়ে দেয়া, টিচার কোনদিন একটু বেশি পড়ানো, মাগরিবের নামাজের বিরতি ইত্যাদি কারণে ৫-১০ মিনিট অতিরিক্ত সময় লাগতে পারে।</div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* ব্যাক টু মেইন লিস্ট বাটন */}
           <div className="p-4 bg-[#0b1120] text-center">
